@@ -36,6 +36,8 @@ const Input = (() => {
   function release(k) { held[k] = false; }
 
   window.addEventListener('keydown', (e) => {
+    // While the save-transfer modal is open, let the DOM handle typing.
+    if (window.Transfer && Transfer.active) return;
     if (e.key === 'm' || e.key === 'M') { Sound.unlock(); Sound.toggle(); e.preventDefault(); return; }
     const k = map[e.key];
     if (!k) return;
@@ -243,15 +245,37 @@ function firstHealthy() {
 // ---------- save / load ----------
 const SAVE_KEY = 'silvermoor_save_v1';
 
-function saveGame() {
-  const data = {
+// Serialize current progress into a plain object (shared by save + export).
+function snapshotSave() {
+  return {
     map: Game.map,
     player: { x: Game.player.x, y: Game.player.y, dir: Game.player.dir },
     party: Game.party, vault: Game.vault,
     bag: Game.bag, money: Game.money, flags: Game.flags,
   };
+}
+
+// Apply a save object to the live game state (shared by load + import).
+function applySaveData(d) {
+  Game.map = d.map;
+  Game.player.x = d.player.x; Game.player.y = d.player.y; Game.player.dir = d.player.dir;
+  Game.player.moving = false; Game.player.mx = 0; Game.player.my = 0; Game.player.step = 0;
+  Game.party = d.party; Game.vault = d.vault || [];
+  Game.bag = Object.assign({ tonic:0, supertonic:0, orb:0 }, d.bag || {});
+  Game.money = d.money; Game.flags = d.flags || {};
+}
+
+// Basic shape check so a bad/foreign code can't corrupt the game.
+function isValidSaveData(d) {
+  return d && typeof d === 'object' &&
+    Array.isArray(d.party) &&
+    d.player && typeof d.player.x === 'number' && typeof d.player.y === 'number' &&
+    typeof d.map === 'string' && MAPS[d.map];
+}
+
+function saveGame() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(snapshotSave()));
     return true;
   } catch (e) { return false; }
 }
@@ -264,11 +288,7 @@ function loadGame() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d) return false;
-    Game.map = d.map;
-    Game.player.x = d.player.x; Game.player.y = d.player.y; Game.player.dir = d.player.dir;
-    Game.player.moving = false; Game.player.mx = 0; Game.player.my = 0;
-    Game.party = d.party; Game.vault = d.vault || [];
-    Game.bag = d.bag; Game.money = d.money; Game.flags = d.flags;
+    applySaveData(d);
     return true;
   } catch (e) { return false; }
 }

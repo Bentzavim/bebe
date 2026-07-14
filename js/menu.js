@@ -54,7 +54,7 @@ const Menu = {
   },
 
   updPause() {
-    const opts = ['BEASTS','BAG','VAULT','SAVE','SOUND: ' + (Sound.isOn() ? 'ON' : 'OFF'),'CLOSE'];
+    const opts = ['BEASTS','BAG','VAULT','SAVE','TRANSFER','SOUND: ' + (Sound.isOn() ? 'ON' : 'OFF'),'CLOSE'];
     this.nav(opts.length);
     if (Input.pressed('B')) { Sound.sfx.back(); this.close(); return; }
     if (!Input.pressed('A')) return;
@@ -67,6 +67,21 @@ const Menu = {
       const ok = saveGame();
       if (ok) Sound.sfx.save();
       Dialog.show(ok ? 'Your progress has been saved!' : 'Save failed! (Is storage blocked?)');
+    }
+    else if (pick === 'TRANSFER') {
+      Choice.show(['EXPORT SAVE','LOAD CODE','CANCEL'], (c) => {
+        if (c === 0) { Transfer.showExport(); }
+        else if (c === 1) {
+          Transfer.showImport((ok) => {
+            if (ok) {
+              this.close();
+              Sound.play(MAPS[Game.map].music);
+              Sound.sfx.save();
+              Dialog.show('Save code loaded! Your progress has been restored.');
+            }
+          });
+        }
+      });
     }
     else if (pick.startsWith('SOUND')) { Sound.toggle(); }
     else this.close();
@@ -201,7 +216,7 @@ const Menu = {
   },
 
   drwPause() {
-    const opts = ['BEASTS','BAG','VAULT','SAVE','SOUND: ' + (Sound.isOn() ? 'ON' : 'OFF'),'CLOSE'];
+    const opts = ['BEASTS','BAG','VAULT','SAVE','TRANSFER','SOUND: ' + (Sound.isOn() ? 'ON' : 'OFF'),'CLOSE'];
     const w = 78, x = W - w - 2;
     uiBox(x, 2, w, opts.length * 10 + 8);
     for (let i = 0; i < opts.length; i++) {

@@ -1,7 +1,7 @@
 // SILVERMOOR — service worker: cache all assets for offline play.
 'use strict';
 
-const CACHE = 'silvermoor-v1';
+const CACHE = 'silvermoor-v2';
 
 // All assets are relative so the app works from any path (root or subfolder).
 const ASSETS = [
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/menu.js',
   './js/battle.js',
   './js/world.js',
+  './js/transfer.js',
   './js/touch.js',
   './js/main.js',
   './icons/icon-192.png',

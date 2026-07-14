@@ -16,7 +16,7 @@ const Title = {
       }
       return;
     }
-    const opts = hasSave() ? ['CONTINUE','NEW GAME'] : ['NEW GAME'];
+    const opts = (hasSave() ? ['CONTINUE','NEW GAME'] : ['NEW GAME']).concat('LOAD CODE');
     if (Input.pressed('up'))   { this.idx = (this.idx + opts.length - 1) % opts.length; Sound.sfx.move(); }
     if (Input.pressed('down')) { this.idx = (this.idx + 1) % opts.length; Sound.sfx.move(); }
     if (!Input.pressed('A')) return;
@@ -25,6 +25,15 @@ const Title = {
     if (pick === 'CONTINUE' && loadGame()) {
       Game.state = 'world';
       Sound.play(MAPS[Game.map].music);
+    } else if (pick === 'LOAD CODE') {
+      Transfer.showImport((ok) => {
+        if (ok) {
+          Game.state = 'world';
+          Sound.play(MAPS[Game.map].music);
+          Sound.sfx.save();
+          Dialog.show('Save code loaded! Your progress has been restored.');
+        }
+      });
     } else {
       newGame();
       Game.state = 'world';

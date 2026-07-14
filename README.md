@@ -37,6 +37,34 @@ desktop and play fullscreen and offline.
 - Note: some browsers block storage on `file://`, so if SAVE ever reports a
   failure, serve the game over http (see above) and it'll work.
 
+### Moving your save between devices (backup code)
+
+Because each browser/device has its own storage, use a **save code** to carry
+progress across them:
+
+1. On the device with your progress: menu → **TRANSFER → EXPORT SAVE**, then
+   **COPY** the code (or select it) and send it to yourself.
+2. On the other device: from the title screen choose **LOAD CODE** (or
+   menu → **TRANSFER → LOAD CODE** mid-game), paste the code, and press
+   **LOAD**. Loading replaces that device's save with the code's progress.
+
+The code is a plain text string — keep it as a backup and you can always
+restore from it.
+
+## Hosting (GitHub Pages)
+
+This repo includes a workflow (`.github/workflows/deploy.yml`) that publishes
+the game to **GitHub Pages** on every push to the deploy branches. After the
+first run, if it isn't already live, go to **Settings → Pages** and set the
+source to **GitHub Actions**. Your live URL will be:
+
+```
+https://<your-user>.github.io/<repo>/
+```
+
+All paths are relative, so it works correctly whether served from a domain
+root or a project subpath.
+
 ## Controls
 
 | Key | Action |
