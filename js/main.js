@@ -98,9 +98,13 @@ function drawBig(ch, x, y, color) {
 
 // ---------- resize ----------
 function fitCanvas() {
+  const touch = document.body.classList.contains('touch');
+  // On touch, keep the canvas in the upper area so the D-pad/buttons have room.
+  const reserveH = touch ? 210 : 50;
+  const reserveW = touch ? 16 : 20;
   const scale = Math.max(1, Math.floor(Math.min(
-    (window.innerWidth - 20) / W,
-    (window.innerHeight - 50) / H,
+    (window.innerWidth - reserveW) / W,
+    (window.innerHeight - reserveH) / H,
   )));
   cv.style.width = (W * scale) + 'px';
   cv.style.height = (H * scale) + 'px';

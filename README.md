@@ -20,6 +20,13 @@ the printed URL; both work identically.)
 | X / Esc | Cancel, open menu |
 | M | Toggle sound |
 
+### On phones / tablets
+
+On any touch device the game shows an on-screen **D-pad** (bottom-left) and
+**A / B** buttons (bottom-right), plus **MENU** and a **sound** toggle in the
+top-right. You can also just **tap the screen** to confirm and advance
+dialog. The controls are hidden automatically on desktop.
+
 ## The game
 
 You start in **Moonvale Town**. Talk to **Prof. Aspen** in front of his lab

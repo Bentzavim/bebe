@@ -28,21 +28,28 @@ const Input = (() => {
     z:'A', Z:'A', Enter:'A', ' ':'A',
     x:'B', X:'B', Escape:'B', Backspace:'B',
   };
+  // logical button press/release — shared by keyboard and on-screen touch controls
+  function press(k) {
+    if (!held[k]) queue.push(k);   // queue only the leading edge
+    held[k] = true;
+  }
+  function release(k) { held[k] = false; }
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'm' || e.key === 'M') { Sound.unlock(); Sound.toggle(); e.preventDefault(); return; }
     const k = map[e.key];
     if (!k) return;
     e.preventDefault();
     Sound.unlock();
-    if (!held[k]) queue.push(k);
-    held[k] = true;
+    press(k);
   });
   window.addEventListener('keyup', (e) => {
     const k = map[e.key];
-    if (k) held[k] = false;
+    if (k) release(k);
   });
   return {
     held: (k) => !!held[k],
+    press, release,
     // consume one edge-press of key k this frame
     pressed(k) {
       const i = queue.indexOf(k);
