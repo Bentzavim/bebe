@@ -1,1 +1,52 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>SILVERMOOR — Tale of the Moon Beasts</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #10141f;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    font-family: monospace;
+  }
+  #wrap { position: relative; }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+    border-radius: 6px;
+    box-shadow: 0 0 60px rgba(120,150,255,.15), 0 8px 30px rgba(0,0,0,.6);
+  }
+  #hint {
+    position: absolute; left: 0; right: 0; top: 100%;
+    margin-top: 10px; text-align: center;
+    color: #6b7694; font-size: 12px; letter-spacing: .5px;
+    user-select: none;
+  }
+  #hint b { color: #aab4d4; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="160" height="144"></canvas>
+  <div id="hint">
+    <b>ARROWS/WASD</b> move &nbsp;•&nbsp; <b>Z/ENTER</b> confirm &nbsp;•&nbsp;
+    <b>X/ESC</b> back/menu &nbsp;•&nbsp; <b>M</b> sound on/off
+  </div>
+</div>
+<script src="js/font.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/world.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
