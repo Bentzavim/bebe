@@ -119,6 +119,17 @@ window.addEventListener('load', () => {
   fitCanvas();
   window.addEventListener('resize', fitCanvas);
   requestAnimationFrame(loop);
+
+  // Save-on-exit: when the game is backgrounded or closed (e.g. swiping the
+  // installed app away, or locking the phone), persist progress so nothing is
+  // lost. Only auto-saves once a game is actually underway.
+  const autosave = () => {
+    if (Game.state !== 'title' && Game.party.length > 0) saveGame();
+  };
+  window.addEventListener('pagehide', autosave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') autosave();
+  });
 });
 
 function loop() {

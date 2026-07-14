@@ -11,6 +11,32 @@ Just open `index.html` in any modern browser. That's it.
 (Optionally serve it — `npx serve` or `python3 -m http.server` — and visit
 the printed URL; both work identically.)
 
+## Install it like an app (PWA)
+
+Silvermoor is a Progressive Web App, so you can install it to your phone or
+desktop and play fullscreen and offline.
+
+1. **Serve it over http(s)** — PWAs don't install from `file://`. Any static
+   host works: `npx serve` or `python3 -m http.server`, then open the printed
+   URL. (GitHub Pages, Netlify, etc. all work too.)
+2. **Install:**
+   - **iPhone/iPad (Safari):** Share → *Add to Home Screen*.
+   - **Android (Chrome):** menu → *Install app* / *Add to Home screen*.
+   - **Desktop (Chrome/Edge):** the install icon in the address bar.
+3. Launch it from your home screen — it opens fullscreen with no browser
+   chrome, and works with no internet connection after the first load
+   (a service worker caches everything).
+
+## Saving
+
+- Open the menu (**X/Esc**, or the **MENU** button on touch) and choose
+  **SAVE**. Your progress is stored in the browser and restored with
+  **CONTINUE** on the title screen.
+- The game also **auto-saves when you leave** — closing the tab, swiping the
+  installed app away, or locking your phone — so you won't lose progress.
+- Note: some browsers block storage on `file://`, so if SAVE ever reports a
+  failure, serve the game over http (see above) and it'll work.
+
 ## Controls
 
 | Key | Action |

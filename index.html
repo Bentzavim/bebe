@@ -2,8 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SILVERMOOR — Tale of the Moon Beasts</title>
+
+<!-- PWA / install-to-homescreen -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#182040">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Silvermoor">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <style>
   html, body {
     margin: 0; padding: 0; height: 100%;
@@ -58,7 +68,7 @@
   #touch .btn.pressed { background: rgba(90,110,170,.8); transform: scale(.94); }
 
   /* D-pad, bottom-left */
-  #dpad { position: absolute; left: 18px; bottom: 26px;
+  #dpad { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom));
     width: 156px; height: 156px;
     display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); gap: 3px; }
   #dpad .btn { font-size: 22px; border-radius: 12px; }
@@ -70,7 +80,7 @@
     border: 2px solid rgba(150,168,220,.35); border-radius: 4px; }
 
   /* A / B, bottom-right, diagonal like a handheld */
-  #ab { position: absolute; right: 22px; bottom: 30px; width: 150px; height: 132px; }
+  #ab { position: absolute; right: calc(22px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); width: 150px; height: 132px; }
   #ab .btn { width: 66px; height: 66px; border-radius: 50%; font-size: 20px; }
   #ab .a { right: 4px; bottom: 44px; position: absolute; border-color: rgba(232,200,80,.7); color: #f4dd80; }
   #ab .b { left: 4px; bottom: 4px; position: absolute; border-color: rgba(150,168,220,.6); }
@@ -79,7 +89,7 @@
   #ab .capb { left: 24px; bottom: 0; }
 
   /* MENU + SOUND, top-right of the play area */
-  #sys { position: absolute; right: 14px; top: 12px; display: flex; gap: 8px; }
+  #sys { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; }
   #sys .btn { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; letter-spacing: 1px; }
 </style>
 </head>
@@ -122,5 +132,14 @@
 <script src="js/world.js"></script>
 <script src="js/touch.js"></script>
 <script src="js/main.js"></script>
+<script>
+  // Register the service worker so the game installs and runs offline.
+  // (No-op on file:// — service workers require http(s) or localhost.)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>
