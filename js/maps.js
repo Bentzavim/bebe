@@ -92,7 +92,8 @@ const MAPS = {
     encounters: {
       rate:0.14,
       table:[
-        ['nibbit',35,3,5],['bloomouse',30,3,5],['zapmoth',20,4,6],['flitterfin',15,4,6],
+        ['nibbit',24,3,5],['fluffkit',20,3,5],['bloomouse',18,3,5],
+        ['sparkpup',14,4,6],['breezling',12,4,6],['zapmoth',12,4,6],
       ],
     },
     npcs:[
@@ -133,7 +134,10 @@ const MAPS = {
     doors: {},
     encounters: {
       rate:0.13, all:true, // encounters on any floor tile
-      table:[ ['gravelisk',50,9,12],['zapmoth',20,9,11],['wispurr',30,10,13] ],
+      table:[
+        ['gravelisk',28,9,12],['pebblet',22,8,11],['wispurr',20,10,13],
+        ['shadelet',16,10,13],['iciclet',14,9,12],
+      ],
     },
     items: [
       { x:13, y:8, item:'orb', qty:2, flag:'caveItem1' },

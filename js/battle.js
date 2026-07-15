@@ -575,7 +575,9 @@ const Battle = {
         S.fillStyle = '#6888c8'; S.fillRect(125 + sx, 47, 8, 4);
         S.fillStyle = '#f8f8f8'; S.fillRect(128 + sx, 46, 2, 2);
       } else if (visible && this.dispHp.f > 0) {
-        S.drawImage(Sprites.mons[fb.species].front, 104 + sx, 10, 48, 48);
+        S.imageSmoothingEnabled = true;
+        S.drawImage(Sprites.mons[fb.species].front, 96 + sx, 4, 56, 56);
+        S.imageSmoothingEnabled = false;
       }
     }
     // player sprite (back = mirrored)
@@ -584,7 +586,9 @@ const Battle = {
       const sx = this.shake.p > 0 ? ((this.shake.p & 2) ? 2 : -2) : 0;
       const visible = this.flash.p > 0 ? ((Game.frame >> 2) & 1) === 0 : true;
       if (visible && this.dispHp.p > 0) {
-        S.drawImage(Sprites.mons[pb.species].back, 10 + sx, 60, 48, 48);
+        S.imageSmoothingEnabled = true;
+        S.drawImage(Sprites.mons[pb.species].back, 6 + sx, 52, 56, 56);
+        S.imageSmoothingEnabled = false;
       }
     }
 

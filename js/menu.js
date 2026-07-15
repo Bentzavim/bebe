@@ -247,8 +247,9 @@ const Menu = {
     const d = DEX[b.species];
     uiBox(0, 0, W, H);
     const spr = Sprites.mons[b.species].front;
+    S.imageSmoothingEnabled = true;
+    S.drawImage(spr, 4, 8, 52, 52);
     S.imageSmoothingEnabled = false;
-    S.drawImage(spr, 6, 8, 48, 48);
     drawText(S, d.name, 60, 10);
     drawText(S, 'LV ' + b.level, 60, 20);
     drawText(S, d.types.join('/'), 60, 30, TYPE_COLOR[d.types[0]]);
