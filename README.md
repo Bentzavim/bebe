@@ -97,7 +97,7 @@ Along the way your rival **Sterling** will find you...
 
 ### Features
 
-- 12 original moon beasts with types, stats, movesets, and evolutions
+- 50+ original moon beasts across 9 types, with stats, movesets, and multi-stage evolution families
 - Turn-based battles: type effectiveness, STAB, crits, stat stages
 - Catch wild beasts with **Moon Orbs** (weaken them first!)
 - EXP, level-ups, move learning, and evolution at level 16

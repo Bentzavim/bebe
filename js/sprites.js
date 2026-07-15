@@ -283,262 +283,414 @@ const CHAR_BODY = {
 // ---------- monster sprites (procedural, shaded, original designs) ----------
 // Each species is described by a palette + form + feature flags, then drawn
 // with soft cel-shading and a clean outline for a polished handheld-RPG look.
-const MON_SIZE = 48;
-
-// palette: base, dark (outline), belly, accent, accent2, eye
-const MON_DEF = {
-  cindercub:  { form:'quad', ears:'cat',  tail:'flame',  pal:c('#f08b3c','#7a3410','#f7dca6','#ef5a2a','#ffd24a') },
-  pyrelynx:   { form:'quad', ears:'tuft', tail:'flame', fangs:true, mane:true, pal:c('#ef6e28','#6e2a0c','#f8e0b0','#e23a1a','#ffcf3e') },
-  puddlepaw:  { form:'quad', ears:'round',tail:'drop',   pal:c('#57a7e6','#1c4c86','#cdeafb','#3d84cf','#a9e5ff') },
-  tidehound:  { form:'quad', ears:'flop', tail:'fin', mane:true, pal:c('#3f89cf','#123a68','#bfe6f6','#2f6fb0','#8fd6ef') },
-  sproutle:   { form:'quad', ears:'leaf', tail:'leaf', leaf:true, pal:c('#6bb84c','#245a20','#d3ecac','#e06a86','#8fd35f') },
-  thornstag:  { form:'quad', ears:'leaf', antler:true, tail:'leaf', pal:c('#5aa242','#20501c','#cde8a4','#e06a86','#7c5a30') },
-  nibbit:     { form:'round',ears:'long', tail:'puff',  pal:c('#cBa06a','#4c3620','#f1e2c4','#e58aa0','#f6ead0') },
-  bloomouse:  { form:'round',ears:'round',flower:true,  pal:c('#a9d97c','#356020','#eef7dd','#ee7aa4','#f7d34a') },
-  zapmoth:    { form:'bug',  antennae:true,             pal:c('#f2d24a','#5a4808','#f8efbf','#e79f22','#b9c6d6') },
-  flitterfin: { form:'fish',                            pal:c('#57bcd8','#164a63','#cbeefb','#3f96c4','#bff0ff') },
-  gravelisk:  { form:'golem',                           pal:c('#8f887a','#3a352d','#b7b0a1','#5f5a50','#f2cf49') },
-  wispurr:    { form:'ghost',ears:'cat',                pal:c('#9b83cc','#3a2c58','#d8ccf0','#c0b0ff','#f7ef86') },
-};
-
-function c(base, dark, belly, accent, accent2) {
-  return { base, dark, belly, accent, accent2:accent2 || accent, eye:'#241c30' };
-}
+const MON_SIZE = 64;
 
 const MonRender = (() => {
   const S = MON_SIZE;
-  const LIGHT = 'rgba(255,255,255,0.30)';
-  const SHADE = 'rgba(0,0,0,0.26)';
 
-  function shade(ctx, path, base, outline, ow) {
-    ctx.save(); path();
-    ctx.fillStyle = base; ctx.fill();
-    ctx.clip();
+  // ---- shading primitives ----
+  function grad(ctx) {
     const g = ctx.createLinearGradient(0, 0, 0, S);
-    g.addColorStop(0, LIGHT); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, SHADE);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    g.addColorStop(0.00, 'rgba(255,255,255,0.30)');
+    g.addColorStop(0.42, 'rgba(255,255,255,0.04)');
+    g.addColorStop(0.72, 'rgba(0,0,0,0.06)');
+    g.addColorStop(1.00, 'rgba(0,0,0,0.36)');
+    return g;
+  }
+  // fill a path with base colour + volume gradient + outline
+  function body(ctx, path, P, o) {
+    o = o || {};
+    ctx.save(); path();
+    ctx.fillStyle = o.fill || P.base; ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = grad(ctx); ctx.fillRect(0, 0, S, S);
+    // rim light along the upper-left
+    if (o.rim !== false) {
+      ctx.globalCompositeOperation = 'source-atop';
+      const r = ctx.createLinearGradient(0, 0, S * 0.5, S * 0.5);
+      r.addColorStop(0, 'rgba(255,255,255,0.22)');
+      r.addColorStop(0.35, 'rgba(255,255,255,0)');
+      ctx.fillStyle = r; ctx.fillRect(0, 0, S, S);
+    }
     ctx.restore();
-    if (outline !== null) {
-      ctx.save(); path(); ctx.lineWidth = ow || 2.4; ctx.strokeStyle = outline;
-      ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore();
+    if (o.outline !== false) {
+      ctx.save(); path(); ctx.lineJoin = 'round';
+      ctx.lineWidth = o.ow || 2.4; ctx.strokeStyle = o.oc || P.dark; ctx.stroke(); ctx.restore();
     }
   }
   const ell = (ctx, x, y, rx, ry, rot) => () => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, 7); ctx.closePath(); };
-  const circ = (ctx, x, y, r) => () => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.closePath(); };
+  const cir = (ctx, x, y, r) => () => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.closePath(); };
 
   function eye(ctx, x, y, r, P) {
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 1.25, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = P.eye; ctx.beginPath(); ctx.ellipse(x, y + r * 0.15, r * 0.62, r * 0.85, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(x - r * 0.28, y - r * 0.35, r * 0.28, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 1.24, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = P.eye; ctx.beginPath(); ctx.ellipse(x, y + r * 0.14, r * 0.64, r * 0.9, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.4, r * 0.3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + r * 0.28, y + r * 0.42, r * 0.16, 0, 7); ctx.fill();
   }
-  function cheeks(ctx, P) {
-    ctx.fillStyle = 'rgba(240,120,140,0.28)';
-    ctx.beginPath(); ctx.arc(16, 23, 2.6, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(32, 23, 2.6, 0, 7); ctx.fill();
+  function glowEye(ctx, x, y, r, col) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, r, r * 1.3, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.4, r * 0.32, 0, 7); ctx.fill();
+  }
+  function cheeks(ctx, x1, x2, y) {
+    ctx.fillStyle = 'rgba(240,120,140,0.26)';
+    ctx.beginPath(); ctx.arc(x1, y, 3, 0, 7); ctx.arc(x2, y, 3, 0, 7); ctx.fill();
   }
   function mouth(ctx, x, y, w) {
-    ctx.strokeStyle = 'rgba(40,24,30,0.7)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y + 2.2, x + w, y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,24,30,0.72)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y + 3, x + w, y); ctx.stroke();
   }
-  function shadow(ctx) {
-    ctx.fillStyle = 'rgba(0,0,0,0.16)';
-    ctx.beginPath(); ctx.ellipse(24, 44, 14, 3, 0, 0, 7); ctx.fill();
+  function nose(ctx, x, y, P) { ctx.fillStyle = P.dark; ctx.beginPath(); ctx.ellipse(x, y, 2, 1.5, 0, 0, 7); ctx.fill(); }
+  function fang(ctx, x, y) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 2, y); ctx.lineTo(x, y + 3.4); ctx.lineTo(x + 2, y); ctx.closePath(); ctx.fill(); }
+  function shadowOval(ctx, F) {
+    ctx.fillStyle = 'rgba(0,0,0,0.17)';
+    ctx.beginPath(); ctx.ellipse(32, 58, F.big ? 20 : 17, 4, 0, 0, 7); ctx.fill();
   }
-  function flame(ctx, x, y, P) {
-    shade(ctx, () => { ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.quadraticCurveTo(x + 6, y - 3, x + 3, y + 3);
-      ctx.quadraticCurveTo(x, y + 1, x - 3, y + 3); ctx.quadraticCurveTo(x - 6, y - 3, x, y - 11); ctx.closePath(); },
-      P.accent, P.dark, 1.8);
+
+  // ---- feature layers ----
+  function flame(ctx, x, y, P, sc) {
+    sc = sc || 1;
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(x, y - 14 * sc);
+      ctx.quadraticCurveTo(x + 8 * sc, y - 4 * sc, x + 4 * sc, y + 4 * sc);
+      ctx.quadraticCurveTo(x, y + 1, x - 4 * sc, y + 4 * sc);
+      ctx.quadraticCurveTo(x - 8 * sc, y - 4 * sc, x, y - 14 * sc); ctx.closePath(); },
+      P, { fill: P.accent, ow: 1.8 });
     ctx.fillStyle = P.accent2; ctx.beginPath();
-    ctx.moveTo(x, y - 6); ctx.quadraticCurveTo(x + 3, y - 1, x + 1.5, y + 2);
-    ctx.quadraticCurveTo(x, y, x - 1.5, y + 2); ctx.quadraticCurveTo(x - 3, y - 1, x, y - 6); ctx.fill();
+    ctx.moveTo(x, y - 8 * sc); ctx.quadraticCurveTo(x + 4 * sc, y - 1, x + 2 * sc, y + 3);
+    ctx.quadraticCurveTo(x, y + 1, x - 2 * sc, y + 3); ctx.quadraticCurveTo(x - 4 * sc, y - 1, x, y - 8 * sc); ctx.fill();
   }
-  function leafShape(ctx, x, y, s, rot, P) {
+  function leaf(ctx, x, y, s, rot, P) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    shade(ctx, () => { ctx.beginPath(); ctx.moveTo(0, -s); ctx.quadraticCurveTo(s * 0.7, 0, 0, s);
-      ctx.quadraticCurveTo(-s * 0.7, 0, 0, -s); ctx.closePath(); }, P.accent2, P.dark, 1.6);
-    ctx.strokeStyle = P.dark; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, -s * 0.7); ctx.lineTo(0, s * 0.7); ctx.stroke();
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(0, -s); ctx.quadraticCurveTo(s * 0.72, 0, 0, s);
+      ctx.quadraticCurveTo(-s * 0.72, 0, 0, -s); ctx.closePath(); }, P, { fill: P.accent2 || '#7ec850', ow: 1.5 });
+    ctx.strokeStyle = P.dark; ctx.lineWidth = 0.9; ctx.globalAlpha = 0.6;
+    ctx.beginPath(); ctx.moveTo(0, -s * 0.7); ctx.lineTo(0, s * 0.7); ctx.stroke(); ctx.globalAlpha = 1;
     ctx.restore();
   }
-  function ear(ctx, x, y, kind, P, side) {
-    const sgn = side; // -1 left, +1 right
-    if (kind === 'cat' || kind === 'tuft') {
-      shade(ctx, () => { ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x + sgn * 2, y - 8);
-        ctx.lineTo(x + sgn * 7, y + 2); ctx.closePath(); }, P.base, P.dark, 2);
-      ctx.fillStyle = P.accent; ctx.beginPath(); ctx.moveTo(x + sgn * 1.5, y + 1.5);
-      ctx.lineTo(x + sgn * 2.4, y - 4); ctx.lineTo(x + sgn * 5, y + 1); ctx.closePath(); ctx.fill();
-      if (kind === 'tuft') { flame(ctx, x + sgn * 3, y - 6, P); }
-    } else if (kind === 'round') {
-      shade(ctx, circ(ctx, x + sgn * 3, y - 2, 5), P.base, P.dark, 2);
-      ctx.fillStyle = P.accent; ctx.beginPath(); ctx.arc(x + sgn * 3, y - 1, 2.4, 0, 7); ctx.fill();
-    } else if (kind === 'long') {
-      shade(ctx, ell(ctx, x + sgn * 3, y - 6, 3.4, 9, sgn * 0.2), P.base, P.dark, 2);
-      ctx.fillStyle = P.belly; ctx.beginPath(); ctx.ellipse(x + sgn * 3, y - 6, 1.6, 6.5, sgn * 0.2, 0, 7); ctx.fill();
-    } else if (kind === 'flop') {
-      shade(ctx, ell(ctx, x + sgn * 6, y + 4, 4, 8, sgn * 0.5), P.base, P.dark, 2);
-    } else if (kind === 'leaf') {
-      leafShape(ctx, x + sgn * 3, y - 5, 7, sgn * 0.5, P);
-    }
+  function ears(ctx, hx, hy, hr, kind, P) {
+    const spots = [[-1], [1]];
+    spots.forEach(([s]) => {
+      const x = hx + s * hr * 0.7, y = hy - hr * 0.55;
+      if (kind === 'cat' || kind === 'tuft') {
+        body(ctx, () => { ctx.beginPath(); ctx.moveTo(x - s * 2, y + 5); ctx.lineTo(x + s * 1, y - 9);
+          ctx.lineTo(x + s * 7, y + 3); ctx.closePath(); }, P, { ow: 2 });
+        ctx.fillStyle = P.accent; ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x + s * 1.5, y - 3.5);
+        ctx.lineTo(x + s * 4, y + 1.5); ctx.closePath(); ctx.fill();
+        if (kind === 'tuft') flame(ctx, x + s * 2.5, y - 6, P, 0.62);
+      } else if (kind === 'round') {
+        body(ctx, cir(ctx, x + s * 1.5, y, 5.5), P, { ow: 2 });
+        ctx.fillStyle = P.accent; ctx.beginPath(); ctx.arc(x + s * 1.5, y + 0.5, 2.6, 0, 7); ctx.fill();
+      } else if (kind === 'long') {
+        body(ctx, ell(ctx, x + s * 1, y - 6, 3.6, 11, s * 0.16), P, { ow: 2 });
+        ctx.fillStyle = P.belly; ctx.beginPath(); ctx.ellipse(x + s * 1, y - 6, 1.7, 7.5, s * 0.16, 0, 7); ctx.fill();
+      } else if (kind === 'flop') {
+        body(ctx, ell(ctx, x + s * 4, y + 6, 4.4, 9, s * 0.5), P, { ow: 2 });
+      } else if (kind === 'leaf') {
+        leaf(ctx, x + s * 1.5, y - 3, 8, s * 0.5, P);
+      }
+    });
   }
-
-  // ---------- forms ----------
-  function quad(ctx, P, f) {
-    shadow(ctx);
-    // tail
-    if (f.tail === 'flame') flame(ctx, 39, 28, P);
-    else if (f.tail === 'drop') { shade(ctx, ell(ctx, 39, 28, 4, 6, -0.4), P.accent, P.dark, 1.8); }
-    else if (f.tail === 'fin') { shade(ctx, () => { ctx.beginPath(); ctx.moveTo(37, 30); ctx.lineTo(44, 22);
-      ctx.lineTo(43, 30); ctx.lineTo(44, 34); ctx.closePath(); }, P.accent, P.dark, 1.8); }
-    else if (f.tail === 'leaf') leafShape(ctx, 40, 28, 7, 0.9, P);
-    else if (f.tail === 'puff') shade(ctx, circ(ctx, 39, 32, 4.5), P.belly, P.dark, 1.8);
-    // legs
-    [15, 22, 27, 34].forEach((lx, i) => shade(ctx, ell(ctx, lx, 39, 3.2, 5), i < 2 ? P.base : P.base, P.dark, 2));
-    // body
-    shade(ctx, ell(ctx, 24, 31, 13, 10), P.base, P.dark, 2.4);
-    shade(ctx, ell(ctx, 24, 34, 8, 6.5), P.belly, null);
-    // mane/ruff
-    if (f.mane) { shade(ctx, ell(ctx, 24, 22, 12, 6), P.accent, P.dark, 1.6); }
-    // horns/antlers behind head
-    if (f.antler) {
-      ctx.strokeStyle = P.accent2; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  function horns(ctx, hx, hy, hr, kind, P) {
+    ctx.strokeStyle = P.accent2; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    if (kind === 'pair') {
+      [[-1], [1]].forEach(([s]) => { ctx.beginPath();
+        ctx.moveTo(hx + s * hr * 0.55, hy - hr * 0.5); ctx.quadraticCurveTo(hx + s * hr * 1.0, hy - hr * 1.2, hx + s * hr * 0.8, hy - hr * 1.5); ctx.stroke(); });
+    } else if (kind === 'ram') {
+      [[-1], [1]].forEach(([s]) => { ctx.beginPath();
+        ctx.arc(hx + s * hr * 0.9, hy - hr * 0.2, hr * 0.5, s > 0 ? -1.2 : 1.2, s > 0 ? 2.6 : Math.PI + 1.6, s < 0); ctx.stroke(); });
+    } else if (kind === 'antler') {
+      ctx.strokeStyle = P.accent2; ctx.lineWidth = 2.4;
       [[-1], [1]].forEach(([s]) => {
-        ctx.beginPath(); ctx.moveTo(24 + s * 5, 10); ctx.lineTo(24 + s * 8, 3);
-        ctx.moveTo(24 + s * 6.5, 6.5); ctx.lineTo(24 + s * 11, 5);
-        ctx.moveTo(24 + s * 7, 4); ctx.lineTo(24 + s * 9, -1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hx + s * hr * 0.45, hy - hr * 0.6); ctx.lineTo(hx + s * hr * 0.9, hy - hr * 1.5);
+        ctx.moveTo(hx + s * hr * 0.66, hy - hr * 1.05); ctx.lineTo(hx + s * hr * 1.35, hy - hr * 1.15);
+        ctx.moveTo(hx + s * hr * 0.8, hy - hr * 1.3); ctx.lineTo(hx + s * hr * 0.95, hy - hr * 1.9); ctx.stroke();
+        leaf(ctx, hx + s * hr * 0.95, hy - hr * 1.9, 3.4, s * 0.5, P);
       });
-      leafShape(ctx, 32, 3, 3, 0.6, P); leafShape(ctx, 16, 3, 3, -0.6, P);
-    }
-    // ears
-    ear(ctx, 16, 14, f.ears, P, -1); ear(ctx, 32, 14, f.ears, P, 1);
-    // head
-    shade(ctx, circ(ctx, 24, 18, 12), P.base, P.dark, 2.4);
-    shade(ctx, ell(ctx, 24, 22, 7, 5), P.belly, null);
-    // eyes / face
-    eye(ctx, 19, 18, 3, P); eye(ctx, 29, 18, 3, P);
-    cheeks(ctx, P);
-    ctx.fillStyle = P.dark; ctx.beginPath(); ctx.ellipse(24, 22, 1.5, 1.1, 0, 0, 7); ctx.fill();
-    mouth(ctx, 24, 25, 3);
-    if (f.fangs) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(22, 25); ctx.lineTo(23, 27.5); ctx.lineTo(24, 25); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(24, 25); ctx.lineTo(25, 27.5); ctx.lineTo(26, 25); ctx.fill(); }
-    if (f.leaf) leafShape(ctx, 24, 5, 6, 0, P);
-  }
-
-  function round(ctx, P, f) {
-    shadow(ctx);
-    if (f.tail === 'puff') shade(ctx, circ(ctx, 38, 34, 4), P.belly, P.dark, 1.6);
-    // feet
-    shade(ctx, ell(ctx, 18, 41, 3, 3.4), P.base, P.dark, 1.8);
-    shade(ctx, ell(ctx, 30, 41, 3, 3.4), P.base, P.dark, 1.8);
-    // ears
-    ear(ctx, 16, 15, f.ears, P, -1); ear(ctx, 32, 15, f.ears, P, 1);
-    // big body+head blob
-    shade(ctx, ell(ctx, 24, 26, 14, 15), P.base, P.dark, 2.4);
-    shade(ctx, ell(ctx, 24, 31, 9, 9), P.belly, null);
-    // face
-    eye(ctx, 19, 24, 3.2, P); eye(ctx, 29, 24, 3.2, P);
-    cheeks(ctx, P);
-    ctx.fillStyle = P.dark; ctx.beginPath(); ctx.ellipse(24, 28, 1.5, 1.1, 0, 0, 7); ctx.fill();
-    mouth(ctx, 24, 31, 3);
-    if (f.flower) {
-      ctx.fillStyle = P.accent; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283;
-        ctx.beginPath(); ctx.ellipse(24 + Math.cos(a) * 5, 8 + Math.sin(a) * 5, 3, 3.6, a, 0, 7); ctx.fill(); }
-      ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.arc(24, 8, 3, 0, 7); ctx.fill();
-      ctx.strokeStyle = P.dark; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(24, 12); ctx.lineTo(24, 16); ctx.stroke();
     }
   }
+  function mane(ctx, hx, hy, hr, P) {
+    body(ctx, () => { ctx.beginPath();
+      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; const rr = hr * (1.28 + (i % 2 ? 0.12 : 0));
+        const px = hx + Math.cos(a) * rr, py = hy + Math.sin(a) * rr;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.closePath(); },
+      P, { fill: P.accent, ow: 1.6 });
+  }
+  function wings(ctx, kind, P, big) {
+    const yy = 30, ext = big ? 20 : 16;
+    [[-1], [1]].forEach(([s]) => {
+      if (kind === 'bat') {
+        body(ctx, () => { ctx.beginPath(); ctx.moveTo(32 + s * 8, yy - 4);
+          ctx.lineTo(32 + s * (10 + ext), yy - ext); ctx.lineTo(32 + s * (12 + ext), yy - 2);
+          ctx.lineTo(32 + s * (10 + ext), yy + 6); ctx.lineTo(32 + s * (8 + ext * 0.6), yy + 12);
+          ctx.lineTo(32 + s * 8, yy + 6); ctx.closePath(); }, P, { fill: P.belly, ow: 1.8 });
+      } else if (kind === 'fin') {
+        body(ctx, () => { ctx.beginPath(); ctx.moveTo(32 + s * 6, yy);
+          ctx.quadraticCurveTo(32 + s * (16 + ext * 0.4), yy - 10, 32 + s * (14 + ext * 0.5), yy + 8);
+          ctx.quadraticCurveTo(32 + s * 10, yy + 8, 32 + s * 6, yy); ctx.closePath(); }, P, { fill: P.accent, ow: 1.6 });
+      }
+    });
+  }
+  function crown(ctx, hx, hy, hr) {
+    ctx.fillStyle = '#f4d24a';
+    const y = hy - hr * 0.95, w = hr * 0.9;
+    ctx.beginPath(); ctx.moveTo(hx - w, y + 5); ctx.lineTo(hx - w, y);
+    ctx.lineTo(hx - w * 0.5, y + 3); ctx.lineTo(hx, y - 3); ctx.lineTo(hx + w * 0.5, y + 3);
+    ctx.lineTo(hx + w, y); ctx.lineTo(hx + w, y + 5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#a8842a'; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.fillStyle = '#e8583c'; ctx.beginPath(); ctx.arc(hx, y + 2, 1.4, 0, 7); ctx.fill();
+  }
+  function halo(ctx, hx, hy, hr) {
+    ctx.strokeStyle = 'rgba(250,244,160,0.9)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(hx, hy - hr * 1.35, hr * 0.85, hr * 0.3, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(250,244,160,0.35)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(hx, hy - hr * 1.35, hr * 0.85, hr * 0.3, 0, 0, 7); ctx.stroke();
+  }
+  function flower(ctx, hx, hy, hr, P) {
+    const y = hy - hr - 2;
+    ctx.fillStyle = P.accent;
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283;
+      ctx.beginPath(); ctx.ellipse(hx + Math.cos(a) * 5, y + Math.sin(a) * 5, 3.2, 4, a, 0, 7); ctx.fill(); }
+    ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.arc(hx, y, 3, 0, 7); ctx.fill();
+    ctx.strokeStyle = P.dark; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(hx, y + 5); ctx.lineTo(hx, hy - hr + 2); ctx.stroke();
+  }
 
-  function bug(ctx, P, f) {
-    shadow(ctx);
-    // wings (behind)
-    const wing = (sx, sy, rx, ry, rot) => {
-      shade(ctx, ell(ctx, sx, sy, rx, ry, rot), P.belly, P.dark, 1.8);
-      ctx.fillStyle = P.accent; ctx.beginPath(); ctx.ellipse(sx, sy, rx * 0.4, ry * 0.4, rot, 0, 7); ctx.fill();
-    };
-    wing(11, 22, 9, 7, -0.3); wing(37, 22, 9, 7, 0.3);
-    wing(13, 33, 7, 5, 0.4); wing(35, 33, 7, 5, -0.4);
+  // ---- forms ----
+  function quad(ctx, P, F, style) {
+    const slim = style === 'feline';
+    // tail
+    const t = F.tail;
+    if (t === 'flame') flame(ctx, 50, 40, P);
+    else if (t === 'drop') body(ctx, ell(ctx, 50, 40, 5, 7, -0.4), P, { fill: P.accent, ow: 1.8 });
+    else if (t === 'fin') body(ctx, () => { ctx.beginPath(); ctx.moveTo(46, 42); ctx.lineTo(56, 30); ctx.lineTo(54, 42); ctx.lineTo(56, 48); ctx.closePath(); }, P, { fill: P.accent, ow: 1.8 });
+    else if (t === 'leaf') leaf(ctx, 51, 40, 9, 0.9, P);
+    else if (t === 'puff') body(ctx, cir(ctx, 50, 44, 6), P, { fill: P.belly, ow: 1.8 });
+    else if (t === 'spike') body(ctx, () => { ctx.beginPath(); ctx.moveTo(46, 44); ctx.lineTo(58, 34); ctx.lineTo(52, 44); ctx.closePath(); }, P, { fill: P.accent, ow: 1.6 });
+    // legs
+    [22, 30, 34, 42].forEach((lx) => body(ctx, ell(ctx, lx, 51, 4, 6), P, { ow: 2 }));
     // body
-    shade(ctx, ell(ctx, 24, 27, 6, 13), P.base, P.dark, 2.2);
-    // segments
-    ctx.strokeStyle = P.dark; ctx.lineWidth = 0.8;
-    [24, 30, 36].forEach((y) => { ctx.beginPath(); ctx.moveTo(19, y); ctx.quadraticCurveTo(24, y + 2, 29, y); ctx.stroke(); });
-    // fuzzy head
-    shade(ctx, circ(ctx, 24, 16, 7), P.base, P.dark, 2.2);
-    shade(ctx, ell(ctx, 24, 15, 5, 4), P.accent, null);
-    if (f.antennae) { ctx.strokeStyle = P.dark; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(21, 11); ctx.quadraticCurveTo(17, 4, 19, 2);
-      ctx.moveTo(27, 11); ctx.quadraticCurveTo(31, 4, 29, 2); ctx.stroke();
-      ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.arc(19, 2, 1.6, 0, 7); ctx.arc(29, 2, 1.6, 0, 7); ctx.fill(); }
-    eye(ctx, 21, 16, 2.6, P); eye(ctx, 27, 16, 2.6, P);
-    mouth(ctx, 24, 20, 2);
+    body(ctx, ell(ctx, 32, 41, slim ? 14 : 16, slim ? 12 : 13), P, { ow: 2.6 });
+    body(ctx, ell(ctx, 32, 45, 9, 8), P, { fill: P.belly, outline: false, rim: false });
+    if (F.pattern === 'stripes') { ctx.save(); ell(ctx, 32, 41, 16, 13)(); ctx.clip();
+      ctx.strokeStyle = 'rgba(0,0,0,0.14)'; ctx.lineWidth = 3;
+      [24, 32, 40].forEach((sx) => { ctx.beginPath(); ctx.moveTo(sx, 30); ctx.lineTo(sx - 3, 52); ctx.stroke(); }); ctx.restore(); }
+    if (F.mane) mane(ctx, 32, 24, 14, P);
+    if (F.horns) horns(ctx, 32, 22, 14, F.horns, P);
+    ears(ctx, 32, 22, 14, F.ears || 'round', P);
+    // head
+    body(ctx, cir(ctx, 32, 24, 14), P, { ow: 2.6 });
+    if (style === 'canine' || style === 'otter') body(ctx, ell(ctx, 32, 30, 7, 5.5), P, { fill: P.belly, outline: false, rim: false });
+    // face
+    eye(ctx, 26, 24, 3.6, P); eye(ctx, 38, 24, 3.6, P);
+    cheeks(ctx, 22, 42, 29);
+    nose(ctx, 32, 29, P); mouth(ctx, 32, 33, 3.4);
+    if (F.fangs) { fang(ctx, 29, 32); fang(ctx, 35, 32); }
+    if (F.leaf) leaf(ctx, 32, 8, 7, 0, P);
+    if (F.flower) flower(ctx, 32, 24, 14, P);
+    if (F.crown) crown(ctx, 32, 24, 14);
+    if (F.halo) halo(ctx, 32, 24, 14);
   }
 
-  function fish(ctx, P, f) {
-    shadow(ctx);
-    // tail fin
-    shade(ctx, () => { ctx.beginPath(); ctx.moveTo(36, 26); ctx.lineTo(45, 18); ctx.lineTo(43, 26);
-      ctx.lineTo(45, 34); ctx.closePath(); }, P.accent, P.dark, 1.8);
-    // top fin
-    shade(ctx, () => { ctx.beginPath(); ctx.moveTo(18, 16); ctx.quadraticCurveTo(24, 6, 30, 16); ctx.closePath(); }, P.accent, P.dark, 1.6);
-    // body teardrop
-    shade(ctx, ell(ctx, 22, 27, 15, 11), P.base, P.dark, 2.4);
-    shade(ctx, ell(ctx, 20, 30, 9, 6), P.belly, null);
-    // gill
-    ctx.strokeStyle = P.dark; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(26, 27, 6, -0.8, 0.8); ctx.stroke();
-    // eye big
-    eye(ctx, 14, 24, 3.6, P);
-    mouth(ctx, 11, 30, 2.4);
-    // side fin
-    shade(ctx, () => { ctx.beginPath(); ctx.moveTo(22, 32); ctx.quadraticCurveTo(20, 40, 27, 37); ctx.closePath(); }, P.accent, P.dark, 1.4);
+  function rodent(ctx, P, F) {
+    if (F.tail === 'puff') body(ctx, cir(ctx, 48, 44, 5), P, { fill: P.belly, ow: 1.6 });
+    else if (F.tail === 'leaf') leaf(ctx, 49, 42, 8, 0.8, P);
+    body(ctx, ell(ctx, 26, 52, 4, 4.5), P, { ow: 1.8 });
+    body(ctx, ell(ctx, 38, 52, 4, 4.5), P, { ow: 1.8 });
+    ears(ctx, 32, 22, 15, F.ears || 'long', P);
+    body(ctx, ell(ctx, 32, 34, 17, 18), P, { ow: 2.6 });      // big round head-body
+    body(ctx, ell(ctx, 32, 40, 11, 11), P, { fill: P.belly, outline: false, rim: false });
+    eye(ctx, 25, 31, 4, P); eye(ctx, 39, 31, 4, P);
+    cheeks(ctx, 20, 44, 37);
+    nose(ctx, 32, 37, P); mouth(ctx, 32, 41, 3);
+    if (F.flower) flower(ctx, 32, 20, 15, P);
   }
 
-  function ghost(ctx, P, f) {
-    // floating: soft glow
-    const g = ctx.createRadialGradient(24, 22, 4, 24, 22, 22);
-    g.addColorStop(0, 'rgba(200,180,255,0.30)'); g.addColorStop(1, 'rgba(200,180,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
-    // wavy body
-    const body = () => { ctx.beginPath(); ctx.moveTo(11, 24); ctx.quadraticCurveTo(11, 8, 24, 8);
-      ctx.quadraticCurveTo(37, 8, 37, 24); ctx.lineTo(37, 38);
-      ctx.quadraticCurveTo(34, 34, 31, 38); ctx.quadraticCurveTo(28, 42, 24, 38);
-      ctx.quadraticCurveTo(20, 34, 17, 38); ctx.quadraticCurveTo(14, 42, 11, 37); ctx.closePath(); };
-    ear(ctx, 16, 12, f.ears, P, -1); ear(ctx, 32, 12, f.ears, P, 1);
-    shade(ctx, body, P.base, P.dark, 2.2);
-    shade(ctx, ell(ctx, 24, 24, 8, 6), P.belly, null);
-    // glowing eyes
-    ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.ellipse(19, 20, 2.6, 3.4, 0, 0, 7); ctx.ellipse(29, 20, 2.6, 3.4, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(18.4, 19, 0.9, 0, 7); ctx.arc(28.4, 19, 0.9, 0, 7); ctx.fill();
-    mouth(ctx, 24, 27, 2.5);
+  function feline(ctx, P, F) { quad(ctx, P, F, 'feline'); }
+  function canine(ctx, P, F) { quad(ctx, P, F, 'canine'); }
+  function otter(ctx, P, F) { quad(ctx, P, F, 'otter'); }
+  function beast(ctx, P, F) { quad(ctx, P, F, 'beast'); }
+
+  function dragon(ctx, P, F) {
+    if (F.wings) wings(ctx, F.wings, P, F.big);
+    if (F.tail === 'flame') flame(ctx, 52, 42, P);
+    else body(ctx, () => { ctx.beginPath(); ctx.moveTo(44, 46); ctx.quadraticCurveTo(58, 44, 56, 30);
+      ctx.quadraticCurveTo(54, 40, 44, 42); ctx.closePath(); }, P, { fill: P.base, ow: 2 });
+    body(ctx, ell(ctx, 26, 52, 4.5, 6), P, { ow: 2 });
+    body(ctx, ell(ctx, 38, 52, 4.5, 6), P, { ow: 2 });
+    body(ctx, ell(ctx, 32, 40, 14, 15), P, { ow: 2.6 });      // body
+    body(ctx, ell(ctx, 32, 44, 8, 9), P, { fill: P.belly, outline: false, rim: false });
+    // belly scutes
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1;
+    [40, 46, 50].forEach((y) => { ctx.beginPath(); ctx.moveTo(27, y); ctx.quadraticCurveTo(32, y + 2, 37, y); ctx.stroke(); });
+    if (F.horns) horns(ctx, 32, 20, 13, F.horns, P);
+    // crest spikes
+    ctx.fillStyle = P.accent; [-6, 0, 6].forEach((dx) => { ctx.beginPath();
+      ctx.moveTo(32 + dx - 3, 12); ctx.lineTo(32 + dx, 5); ctx.lineTo(32 + dx + 3, 12); ctx.closePath(); ctx.fill(); });
+    body(ctx, cir(ctx, 32, 22, 13), P, { ow: 2.6 });          // head
+    body(ctx, ell(ctx, 32, 27, 6, 4.5), P, { fill: P.belly, outline: false, rim: false });
+    eye(ctx, 26, 21, 3.4, P); eye(ctx, 38, 21, 3.4, P);
+    nose(ctx, 30, 28, P); nose(ctx, 34, 28, P); mouth(ctx, 32, 31, 4);
+    if (F.fangs) { fang(ctx, 29, 30); fang(ctx, 35, 30); }
+    if (F.halo) halo(ctx, 32, 22, 13);
   }
 
-  function golem(ctx, P, f) {
-    shadow(ctx);
-    // chunky rock body from facets
-    const rock = (x, y, r) => shade(ctx, () => { ctx.beginPath();
-      ctx.moveTo(x - r, y); ctx.lineTo(x - r * 0.5, y - r); ctx.lineTo(x + r * 0.6, y - r * 0.9);
-      ctx.lineTo(x + r, y + r * 0.2); ctx.lineTo(x + r * 0.4, y + r); ctx.lineTo(x - r * 0.7, y + r * 0.8);
-      ctx.closePath(); }, P.base, P.dark, 2.2);
-    rock(16, 38, 7); rock(32, 38, 7);
-    rock(24, 30, 13);
-    // facet highlights
-    ctx.fillStyle = P.belly;
-    ctx.beginPath(); ctx.moveTo(20, 26); ctx.lineTo(28, 25); ctx.lineTo(26, 31); ctx.lineTo(19, 31); ctx.closePath(); ctx.fill();
-    // head boulder
-    rock(24, 16, 10);
+  function bird(ctx, P, F, raptor) {
+    // tail feathers
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(30, 48); ctx.lineTo(24, 60); ctx.lineTo(32, 54);
+      ctx.lineTo(40, 60); ctx.lineTo(34, 48); ctx.closePath(); }, P, { fill: P.accent, ow: 1.8 });
+    // wings
+    [[-1], [1]].forEach(([s]) => body(ctx, () => { ctx.beginPath();
+      ctx.moveTo(32 + s * 10, 34); ctx.quadraticCurveTo(32 + s * 24, 30, 32 + s * 20, 48);
+      ctx.quadraticCurveTo(32 + s * 12, 46, 32 + s * 10, 34); ctx.closePath(); }, P, { fill: P.belly, ow: 2 }));
+    body(ctx, ell(ctx, 32, 38, 12, 15), P, { ow: 2.6 });       // body
+    body(ctx, ell(ctx, 32, 42, 7, 9), P, { fill: P.belly, outline: false, rim: false });
+    // feet
+    ctx.strokeStyle = P.accent2 || '#e8a030'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(29, 52); ctx.lineTo(29, 57); ctx.moveTo(35, 52); ctx.lineTo(35, 57); ctx.stroke();
+    if (F.crest) { ctx.fillStyle = P.accent; [-4, 0, 4].forEach((dx) => { ctx.beginPath();
+      ctx.moveTo(32 + dx - 2, 12); ctx.lineTo(32 + dx, 4); ctx.lineTo(32 + dx + 2, 12); ctx.closePath(); ctx.fill(); }); }
+    body(ctx, cir(ctx, 32, 22, 11), P, { ow: 2.6 });           // head
+    // beak
+    ctx.fillStyle = P.accent2 || '#e8a838';
+    if (raptor) { ctx.beginPath(); ctx.moveTo(32, 24); ctx.lineTo(40, 26); ctx.quadraticCurveTo(38, 30, 32, 29); ctx.closePath(); ctx.fill(); }
+    else { ctx.beginPath(); ctx.moveTo(32, 23); ctx.lineTo(41, 26); ctx.lineTo(32, 28); ctx.closePath(); ctx.fill(); }
+    eye(ctx, 27, 21, 3.4, P); eye(ctx, 37, 21, 3.2, P);
+    if (F.halo) halo(ctx, 32, 22, 11);
+    if (F.big) { /* larger handled by scale */ }
+  }
+  function raptor(ctx, P, F) { bird(ctx, P, F, true); }
+
+  function fish(ctx, P, F) {
+    if (F.wings === 'fin') { [[-1], [1]].forEach(([s]) => body(ctx, () => { ctx.beginPath();
+      ctx.moveTo(30, 34); ctx.quadraticCurveTo(30 + s * 18, 24, 30 + s * 14, 40); ctx.quadraticCurveTo(30 + s * 6, 38, 30, 34); ctx.closePath(); }, P, { fill: P.accent, ow: 1.6 })); }
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(48, 34); ctx.lineTo(60, 24); ctx.lineTo(57, 34); ctx.lineTo(60, 46); ctx.closePath(); }, P, { fill: P.accent, ow: 1.8 });
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(24, 22); ctx.quadraticCurveTo(32, 10, 40, 22); ctx.closePath(); }, P, { fill: P.accent, ow: 1.6 });
+    body(ctx, ell(ctx, 29, 36, 20, 14), P, { ow: 2.6 });        // body
+    body(ctx, ell(ctx, 26, 40, 11, 8), P, { fill: P.belly, outline: false, rim: false });
+    ctx.strokeStyle = P.dark; ctx.lineWidth = 1.1; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(34, 36, 8, -0.9, 0.9); ctx.stroke(); ctx.globalAlpha = 1;
+    eye(ctx, 18, 32, 4.2, P);
+    mouth(ctx, 14, 39, 2.6);
+  }
+
+  function moth(ctx, P, F) {
+    const wing = (sx, sy, rx, ry, rot) => { body(ctx, ell(ctx, sx, sy, rx, ry, rot), P, { fill: P.belly, ow: 1.8 });
+      ctx.fillStyle = P.accent; ctx.beginPath(); ctx.ellipse(sx, sy, rx * 0.42, ry * 0.42, rot, 0, 7); ctx.fill();
+      ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.arc(sx, sy, rx * 0.16, 0, 7); ctx.fill(); };
+    wing(14, 30, 12, 9, -0.3); wing(50, 30, 12, 9, 0.3);
+    wing(18, 44, 9, 7, 0.4); wing(46, 44, 9, 7, -0.4);
+    body(ctx, ell(ctx, 32, 36, 7, 16), P, { ow: 2.2 });
+    ctx.strokeStyle = P.dark; ctx.lineWidth = 0.9; ctx.globalAlpha = 0.5;
+    [32, 40, 46].forEach((y) => { ctx.beginPath(); ctx.moveTo(26, y); ctx.quadraticCurveTo(32, y + 2, 38, y); ctx.stroke(); }); ctx.globalAlpha = 1;
+    body(ctx, cir(ctx, 32, 20, 9), P, { ow: 2.2 });
+    body(ctx, ell(ctx, 32, 19, 6, 5), P, { fill: P.accent, outline: false, rim: false });
+    if (F.antennae) { ctx.strokeStyle = P.dark; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(28, 13); ctx.quadraticCurveTo(22, 4, 25, 2);
+      ctx.moveTo(36, 13); ctx.quadraticCurveTo(42, 4, 39, 2); ctx.stroke();
+      ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.arc(25, 2, 2, 0, 7); ctx.arc(39, 2, 2, 0, 7); ctx.fill(); }
+    eye(ctx, 28, 20, 3, P); eye(ctx, 36, 20, 3, P);
+    mouth(ctx, 32, 25, 2);
+  }
+
+  function crab(ctx, P, F) {
+    // claws
+    [[-1], [1]].forEach(([s]) => { body(ctx, ell(ctx, 32 + s * 20, 40, 8, 6, s * 0.3), P, { fill: P.accent, ow: 2.2 });
+      ctx.strokeStyle = P.dark; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(32 + s * 24, 38); ctx.lineTo(32 + s * 16, 39); ctx.stroke();
+      body(ctx, ell(ctx, 32 + s * 12, 44, 3.5, 4), P, { ow: 1.6 }); });
+    // legs
+    [[-1], [1]].forEach(([s]) => { ctx.strokeStyle = P.dark; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(32 + s * 10, 46); ctx.lineTo(32 + s * 16, 54);
+      ctx.moveTo(32 + s * 8, 48); ctx.lineTo(32 + s * 12, 56); ctx.stroke(); });
+    body(ctx, ell(ctx, 32, 38, 17, 13), P, { ow: 2.6 });          // shell
+    body(ctx, ell(ctx, 32, 42, 10, 7), P, { fill: P.belly, outline: false, rim: false });
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(32, 40, 9, -2.4, -0.7); ctx.stroke();
+    if (F.horns) horns(ctx, 32, 28, 12, F.horns, P);
+    eye(ctx, 26, 33, 3.4, P); eye(ctx, 38, 33, 3.4, P);
+    cheeks(ctx, 22, 42, 39); mouth(ctx, 32, 41, 3);
+  }
+
+  function slime(ctx, P, F) {
+    // rounded blobby body
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(16, 46); ctx.quadraticCurveTo(14, 24, 32, 24);
+      ctx.quadraticCurveTo(50, 24, 48, 46); ctx.quadraticCurveTo(46, 54, 32, 54); ctx.quadraticCurveTo(18, 54, 16, 46); ctx.closePath(); },
+      P, { ow: 2.6 });
+    body(ctx, ell(ctx, 32, 46, 12, 7), P, { fill: P.belly, outline: false, rim: false });
+    if (F.cap) {
+      body(ctx, () => { ctx.beginPath(); ctx.moveTo(12, 26); ctx.quadraticCurveTo(32, 2, 52, 26); ctx.quadraticCurveTo(32, 34, 12, 26); ctx.closePath(); },
+        P, { fill: P.accent, ow: 2.4 });
+      ctx.fillStyle = P.belly; [[24, 20], [40, 21], [32, 14], [18, 26], [46, 26]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); });
+    }
+    if (F.leaf) { leaf(ctx, 24, 16, 6, -0.5, P); leaf(ctx, 40, 16, 6, 0.5, P); leaf(ctx, 32, 12, 7, 0, P); }
+    if (F.crest) { ctx.fillStyle = P.accent2; for (let i = 0; i < 8; i++) { const a = -0.6 + i * 0.2; ctx.beginPath();
+      ctx.moveTo(32 + Math.cos(a) * 12, 20 + Math.sin(a) * 8); ctx.lineTo(32 + Math.cos(a) * 20, 14 + Math.sin(a) * 10); ctx.lineTo(32 + Math.cos(a + 0.1) * 12, 20 + Math.sin(a + 0.1) * 8); ctx.closePath(); ctx.fill(); } }
+    eye(ctx, 26, 40, 3.6, P); eye(ctx, 38, 40, 3.6, P);
+    cheeks(ctx, 21, 43, 45); mouth(ctx, 32, 46, 3);
+    if (F.crown) crown(ctx, 32, 30, 16);
+  }
+
+  function golem(ctx, P, F) {
+    const rock = (x, y, r) => body(ctx, () => { ctx.beginPath();
+      ctx.moveTo(x - r, y + r * 0.2); ctx.lineTo(x - r * 0.5, y - r); ctx.lineTo(x + r * 0.6, y - r * 0.85);
+      ctx.lineTo(x + r, y + r * 0.25); ctx.lineTo(x + r * 0.4, y + r); ctx.lineTo(x - r * 0.7, y + r * 0.8); ctx.closePath(); }, P, { ow: 2.4 });
+    rock(21, 50, 8); rock(43, 50, 8);
+    rock(32, 40, 17);
+    ctx.fillStyle = P.belly; ctx.beginPath(); ctx.moveTo(26, 34); ctx.lineTo(38, 33); ctx.lineTo(35, 42); ctx.lineTo(25, 42); ctx.closePath(); ctx.fill();
+    if (F.horns) horns(ctx, 32, 20, 13, F.horns, P);
+    rock(32, 22, 12);
     // gem eyes
-    ctx.fillStyle = P.eye2 || '#f2cf49';
-    [[-1], [1]].forEach(([s]) => { ctx.save(); ctx.translate(24 + s * 5, 16); ctx.rotate(0.78);
-      ctx.fillStyle = P.accent2; ctx.fillRect(-2.4, -2.4, 4.8, 4.8);
-      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(-2, -2, 1.8, 1.8); ctx.restore(); });
-    mouth(ctx, 24, 21, 3);
+    [[-1], [1]].forEach(([s]) => { ctx.save(); ctx.translate(32 + s * 5.5, 22); ctx.rotate(0.78);
+      ctx.fillStyle = P.accent2; ctx.fillRect(-3, -3, 6, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(-2.4, -2.4, 2.2, 2.2); ctx.restore(); });
+    mouth(ctx, 32, 27, 3.5);
   }
 
-  const FORMS = { quad, round, bug, fish, ghost, golem };
+  function ghost(ctx, P, F) {
+    const g = ctx.createRadialGradient(32, 28, 5, 32, 28, 28);
+    g.addColorStop(0, 'rgba(200,180,255,0.28)'); g.addColorStop(1, 'rgba(200,180,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    if (F.ears) ears(ctx, 32, 20, 13, F.ears, P);
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(15, 32); ctx.quadraticCurveTo(15, 10, 32, 10);
+      ctx.quadraticCurveTo(49, 10, 49, 32); ctx.lineTo(49, 50);
+      ctx.quadraticCurveTo(45, 45, 41, 50); ctx.quadraticCurveTo(37, 55, 32, 50);
+      ctx.quadraticCurveTo(27, 45, 23, 50); ctx.quadraticCurveTo(19, 55, 15, 49); ctx.closePath(); }, P, { ow: 2.4 });
+    body(ctx, ell(ctx, 32, 30, 10, 8), P, { fill: P.belly, outline: false, rim: false });
+    glowEye(ctx, 26, 26, 3.4, P.accent2 || '#faf27e'); glowEye(ctx, 38, 26, 3.4, P.accent2 || '#faf27e');
+    cheeks(ctx, 21, 43, 32); mouth(ctx, 32, 34, 2.6);
+    if (F.fangs) { fang(ctx, 30, 35); fang(ctx, 34, 35); }
+    if (F.crown) crown(ctx, 32, 18, 13);
+    if (F.halo) halo(ctx, 32, 20, 13);
+  }
 
-  function render(def) {
+  function serpent(ctx, P, F) {
+    // coiled body
+    body(ctx, () => { ctx.beginPath(); ctx.moveTo(18, 54); ctx.quadraticCurveTo(8, 44, 20, 40);
+      ctx.quadraticCurveTo(40, 34, 30, 46); ctx.quadraticCurveTo(24, 52, 40, 52);
+      ctx.quadraticCurveTo(54, 52, 50, 40); ctx.quadraticCurveTo(48, 30, 38, 30);
+      ctx.quadraticCurveTo(20, 30, 24, 20); ctx.quadraticCurveTo(28, 12, 40, 16);
+      ctx.quadraticCurveTo(30, 8, 22, 16); ctx.quadraticCurveTo(14, 26, 22, 36);
+      ctx.quadraticCurveTo(30, 44, 18, 46); ctx.quadraticCurveTo(8, 48, 18, 54); ctx.closePath(); },
+      P, { ow: 2.4 });
+    if (F.crest) { ctx.fillStyle = P.accent; [[26, 12], [30, 9], [34, 12]].forEach(([x, y]) => { ctx.beginPath();
+      ctx.moveTo(x - 2, y + 4); ctx.lineTo(x, y - 3); ctx.lineTo(x + 2, y + 4); ctx.closePath(); ctx.fill(); }); }
+    body(ctx, ell(ctx, 30, 18, 11, 9), P, { ow: 2.4 });           // head
+    body(ctx, ell(ctx, 30, 22, 6, 4), P, { fill: P.belly, outline: false, rim: false });
+    eye(ctx, 25, 16, 3.2, P); eye(ctx, 35, 16, 3.2, P);
+    ctx.fillStyle = P.accent2; ctx.beginPath(); ctx.moveTo(30, 24); ctx.lineTo(28, 30); ctx.lineTo(32, 30); ctx.closePath(); ctx.fill();
+    mouth(ctx, 30, 23, 3);
+  }
+
+  const FORMS = { beast, feline, canine, otter, rodent, moth, fish, crab, slime, golem, ghost, bird, raptor, dragon, serpent };
+
+  function render(art) {
     const cv = document.createElement('canvas');
     cv.width = S; cv.height = S;
     const ctx = cv.getContext('2d');
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    (FORMS[def.form] || quad)(ctx, def.pal, def);
+    const P = art.pal, F = art.feat || {};
+    ctx.save();
+    const sc = F.big ? 1.1 : F.small ? 0.82 : 1.0;
+    ctx.translate(32, 57); ctx.scale(sc, sc); ctx.translate(-32, -57);
+    shadowOval(ctx, F);
+    (FORMS[art.form] || beast)(ctx, P, F);
+    ctx.restore();
     return cv;
   }
   return { render };
@@ -863,8 +1015,8 @@ function buildCharSprites() {
 }
 
 function buildMonSprites() {
-  for (const id in MON_DEF) {
-    const front = MonRender.render(MON_DEF[id]);
+  for (const id in DEX) {
+    const front = MonRender.render(DEX[id].art);
     Sprites.mons[id] = { front, back: flipCanvas(front) };
   }
 }
