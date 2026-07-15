@@ -55,6 +55,63 @@
       });
     });
 
+    // ---- Analog joystick (bottom-left) ----
+    const stick = document.getElementById('stick');
+    const knob = stick && stick.querySelector('.knob');
+    let stickId = null, stickDir = null, stickRect = null;
+
+    function setStickDir(dir) {
+      if (dir === stickDir) return;
+      // release the directions we are no longer pushing
+      ['up', 'down', 'left', 'right'].forEach((k) => { if (k !== dir) Input.release(k); });
+      stickDir = dir;
+      if (dir) Input.press(dir);      // leading-edge press (also holds for movement)
+    }
+
+    function moveKnob(dx, dy) {
+      knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    }
+
+    function updateStick(e) {
+      if (!stickRect) return;
+      const cx = stickRect.left + stickRect.width / 2;
+      const cy = stickRect.top + stickRect.height / 2;
+      let dx = e.clientX - cx, dy = e.clientY - cy;
+      const R = stickRect.width / 2 - 8;
+      const dist = Math.hypot(dx, dy) || 0.0001;
+      if (dist > R) { dx = dx / dist * R; dy = dy / dist * R; }
+      moveKnob(dx, dy);
+      if (dist < stickRect.width * 0.2) { setStickDir(null); return; } // deadzone
+      // dominant axis -> one of four cardinal directions
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right')
+                                              : (dy < 0 ? 'up' : 'down');
+      setStickDir(dir);
+    }
+
+    function endStick() {
+      stickId = null; stickRect = null;
+      if (stick) stick.classList.remove('active');
+      if (knob) moveKnob(0, 0);
+      setStickDir(null);
+    }
+
+    if (stick) {
+      stick.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        Sound.unlock();
+        stickId = e.pointerId;
+        stickRect = stick.getBoundingClientRect();
+        stick.classList.add('active');
+        try { stick.setPointerCapture(e.pointerId); } catch (_) {}
+        updateStick(e);
+      }, { passive: false });
+      stick.addEventListener('pointermove', (e) => {
+        if (e.pointerId === stickId) { e.preventDefault(); updateStick(e); }
+      }, { passive: false });
+      stick.addEventListener('pointerup', (e) => { if (e.pointerId === stickId) endStick(); });
+      stick.addEventListener('pointercancel', (e) => { if (e.pointerId === stickId) endStick(); });
+    }
+
     // Sound toggle button
     const soundBtn = overlay.querySelector('.btn[data-sound]');
     if (soundBtn) {
@@ -71,13 +128,14 @@
       const key = active.get(e.pointerId);
       if (key) { active.delete(e.pointerId); Input.release(key); }
     };
-    window.addEventListener('pointerup', globalUp);
-    window.addEventListener('pointercancel', globalUp);
+    window.addEventListener('pointerup', (e) => { globalUp(e); if (e.pointerId === stickId) endStick(); });
+    window.addEventListener('pointercancel', (e) => { globalUp(e); if (e.pointerId === stickId) endStick(); });
     // If the page loses focus mid-hold, drop everything so nothing sticks.
     window.addEventListener('blur', () => {
       active.forEach((key) => Input.release(key));
       active.clear();
       overlay.querySelectorAll('.btn.pressed').forEach((el) => el.classList.remove('pressed'));
+      endStick();
     });
 
     // Tap the game screen itself to confirm/advance (handy for dialog).

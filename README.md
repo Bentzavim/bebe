@@ -76,10 +76,11 @@ root or a project subpath.
 
 ### On phones / tablets
 
-On any touch device the game shows an on-screen **D-pad** (bottom-left) and
+On any touch device the game shows an on-screen **joystick** (bottom-left) and
 **A / B** buttons (bottom-right), plus **MENU** and a **sound** toggle in the
-top-right. You can also just **tap the screen** to confirm and advance
-dialog. The controls are hidden automatically on desktop.
+top-right. Push the joystick to walk and to move menu cursors; you can also
+just **tap the screen** to confirm and advance dialog. The controls are hidden
+automatically on desktop.
 
 ## The game
 
