@@ -39,7 +39,7 @@ const Title = {
       Game.state = 'world';
       Sound.play('town');
       Dialog.show(['Welcome to SILVERMOOR — a land where moon beasts and people live side by side.',
-        'Visit PROF. ASPEN in front of his lab to get your first beast! (Press X or ESC anytime for the menu.)']);
+        'Step into the LAB on the right (by the sign) to meet PROF. ASPEN and get your first beast! (Press X or ESC anytime for the menu.)']);
     }
   },
 

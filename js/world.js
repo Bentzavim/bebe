@@ -1,6 +1,9 @@
 // SILVERMOOR — overworld: movement, camera, NPCs, warps, wild encounters.
 'use strict';
 
+// Pixels per frame the player walks (TILE = 16). Lower = slower, calmer pace.
+const WALK_SPEED = 1;
+
 const World = {
   flashTimer: 0,       // battle-start flash
   pendingBattle: null,
@@ -80,7 +83,7 @@ const World = {
       p.mx = d[0]; p.my = d[1];
       p.step = 0;
     } else {
-      p.step += 2;
+      p.step += WALK_SPEED;
       if (p.step >= TILE) {
         p.x += p.mx; p.y += p.my;
         p.moving = false; p.step = 0;
@@ -92,7 +95,9 @@ const World = {
   gotoMap(exit) {
     Game.map = exit.map;
     Game.player.x = exit.x; Game.player.y = exit.y;
-    Game.player.moving = false; Game.player.step = 0;
+    if (exit.dir) Game.player.dir = exit.dir;
+    Game.player.moving = false; Game.player.step = 0; Game.player.mx = 0; Game.player.my = 0;
+    Input.flush();
     Sound.play(this.map().music);
   },
 
