@@ -1,1 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SILVERMOOR — Tale of the Moon Beasts</title>
 
+<!-- PWA / install-to-homescreen -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#182040">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Silvermoor">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #10141f;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    font-family: monospace;
+    overscroll-behavior: none;
+  }
+  body.touch { touch-action: none; align-items: flex-start; }
+  #wrap { position: relative; }
+  body.touch #wrap { margin-top: 12px; }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+    border-radius: 6px;
+    box-shadow: 0 0 60px rgba(120,150,255,.15), 0 8px 30px rgba(0,0,0,.6);
+    touch-action: none;
+  }
+  #hint {
+    position: absolute; left: 0; right: 0; top: 100%;
+    margin-top: 10px; text-align: center;
+    color: #6b7694; font-size: 12px; letter-spacing: .5px;
+    user-select: none;
+  }
+  #hint b { color: #aab4d4; }
+  body.touch #hint { display: none; }
+
+  /* ---------- on-screen touch controls ---------- */
+  #touch { display: none; }
+  body.touch #touch {
+    display: block;
+    position: fixed; inset: 0;
+    pointer-events: none;   /* only the buttons are interactive */
+    z-index: 20;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #touch .btn {
+    pointer-events: auto;
+    position: absolute;
+    display: flex; align-items: center; justify-content: center;
+    color: #cdd6f0; font-family: monospace; font-weight: bold;
+    background: rgba(32,38,58,.55);
+    border: 2px solid rgba(150,168,220,.5);
+    box-shadow: 0 2px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.08);
+    touch-action: none;
+    transition: transform .04s, background .06s;
+  }
+  #touch .btn.pressed { background: rgba(90,110,170,.8); transform: scale(.94); }
+
+  /* D-pad, bottom-left */
+  #dpad { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom));
+    width: 156px; height: 156px;
+    display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); gap: 3px; }
+  #dpad .btn { font-size: 22px; border-radius: 12px; }
+  #dpad .up    { grid-area: 1 / 2; border-radius: 12px 12px 4px 4px; }
+  #dpad .left  { grid-area: 2 / 1; border-radius: 12px 4px 4px 12px; }
+  #dpad .right { grid-area: 2 / 3; border-radius: 4px 12px 12px 4px; }
+  #dpad .down  { grid-area: 3 / 2; border-radius: 4px 4px 12px 12px; }
+  #dpad .mid   { grid-area: 2 / 2; background: rgba(32,38,58,.4);
+    border: 2px solid rgba(150,168,220,.35); border-radius: 4px; }
+
+  /* A / B, bottom-right, diagonal like a handheld */
+  #ab { position: absolute; right: calc(22px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); width: 150px; height: 132px; }
+  #ab .btn { width: 66px; height: 66px; border-radius: 50%; font-size: 20px; }
+  #ab .a { right: 4px; bottom: 44px; position: absolute; border-color: rgba(232,200,80,.7); color: #f4dd80; }
+  #ab .b { left: 4px; bottom: 4px; position: absolute; border-color: rgba(150,168,220,.6); }
+  #ab .cap { position: absolute; font-size: 10px; color: #7c88ac; pointer-events: none; }
+  #ab .capa { right: 30px; bottom: 112px; }
+  #ab .capb { left: 24px; bottom: 0; }
+
+  /* MENU + SOUND, top-right of the play area */
+  #sys { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; }
+  #sys .btn { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="160" height="144"></canvas>
+  <div id="hint">
+    <b>ARROWS/WASD</b> move &nbsp;•&nbsp; <b>Z/ENTER</b> confirm &nbsp;•&nbsp;
+    <b>X/ESC</b> back/menu &nbsp;•&nbsp; <b>M</b> sound on/off
+  </div>
+</div>
+
+<div id="touch" aria-hidden="true">
+  <div id="dpad">
+    <div class="btn up"    data-key="up">&#9650;</div>
+    <div class="btn left"  data-key="left">&#9664;</div>
+    <div class="mid"></div>
+    <div class="btn right" data-key="right">&#9654;</div>
+    <div class="btn down"  data-key="down">&#9660;</div>
+  </div>
+  <div id="ab">
+    <span class="cap capa">A</span>
+    <span class="cap capb">B</span>
+    <div class="btn a" data-key="A">A</div>
+    <div class="btn b" data-key="B">B</div>
+  </div>
+  <div id="sys">
+    <div class="btn" data-key="B" data-tap="1">MENU</div>
+    <div class="btn" data-sound="1">&#9834;</div>
+  </div>
+</div>
+<script src="js/font.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/world.js"></script>
+<script src="js/transfer.js"></script>
+<script src="js/touch.js"></script>
+<script src="js/main.js"></script>
+<script>
+  // Register the service worker so the game installs and runs offline.
+  // (No-op on file:// — service workers require http(s) or localhost.)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
